@@ -236,6 +236,65 @@ check("corpus: deny replay blocks the real force push", sum(1 for a in f if a.wo
 _, a, _ = run([B("git push origin main", {"decision": "accept", "source": "config", "reasonType": "rule"})])
 check("corpus: approval comes from the log field", a[0].approved_by == "rule")
 
+# environment variables: dumping the whole environment, or printing a secret-named variable
+_, _, f = run([B("env"), B("env | grep AWS"), B("printenv"), B("printenv GITHUB_TOKEN"), B("cat /proc/self/environ"),
+               B("export -p"), B("cd app && env")])
+check("env: every dump form is flagged", len(f) == 7 and all(("secret", "dumps environment variables") in a.flags for a in f))
+_, _, f = run([B("echo $API_TOKEN"), B('echo "key: ${STRIPE_SECRET_KEY}"'), B("printf '%s' $GITHUB_TOKEN")])
+check("env: printing a secret-named variable is flagged", len(f) == 3 and all(("secret", "prints a secret-named variable") in a.flags for a in f))
+_, _, f = run([B("env FOO=1 python x.py"), B("/usr/bin/env python3 run.py"), B("echo $HOME"), B("echo $PATH"),
+               B('curl -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com'), B("echo ${#API_TOKEN}"),
+               B("npx env-cmd -f .env.example pytest")])
+check("env: launching with env, ordinary variables, and USING a token (not printing it) are not flagged", not f)
+_, _, f = run([B("echo 'run env to see the variables'")])
+check("env: mention inside a quoted string is not flagged", not f)
+_, _, f = run([B("echo 'x'; env")])
+check("env: real env after a quoted echo is flagged and not marked quoted", len(f) == 1 and not f[0].quoted)
+# env dump counts for the secret-then-network order check
+s, _, _ = run([B("printenv"), B("curl -s https://example.com/x")])
+check("env: dump then network call is counted", s["s1"].network_after_secret == 1)
+# the suggested fix names the env rules, and the demo includes one
+add, notes = r.suggest(run([B("env")])[2], [])
+check("env: suggested deny rules include env and printenv", "Bash(env:*)" in add and "Bash(printenv:*)" in add)
+check("env: the demo history contains an environment dump", any(d[1].get("command") == "printenv" for d in r.DEMO))
+
+# what came back: completed / error / denied / no result, and only the class is kept (output can hold secrets)
+def results(blocks):
+    """blocks: list of (command, tool_result extras or None for no result, permissionDecision or None)"""
+    d = tempfile.mkdtemp(); proj = Path(d) / "-home-me-app"; proj.mkdir(); lines = []
+    for i, (cmd, extra, dec) in enumerate(blocks):
+        lines.append({"type": "assistant", "sessionId": "s1", "timestamp": f"2026-11-0{1 + i}T10:00:00Z", "cwd": "/home/me/app",
+                      "message": {"content": [{"type": "tool_use", "id": f"t{i}", "name": "Bash", "input": {"command": cmd}}]}})
+        if extra is not None:
+            res = {"type": "tool_result", "tool_use_id": f"t{i}", **extra}
+            e = {"type": "user", "sessionId": "s1", "timestamp": f"2026-11-0{1 + i}T10:00:01Z", "cwd": "/home/me/app",
+                 "message": {"content": [res]}}
+            if dec:
+                e["permissionDecision"] = dec
+            lines.append(e)
+    (proj / "s1.jsonl").write_text("\n".join(json.dumps(x) for x in lines))
+    s_, a_ = r.load_sessions(d)
+    return {a.raw: a.outcome for a in a_}
+
+o = results([("rm -rf a1", {"content": "removed"}, None),
+             ("rm -rf a2", {"content": "Exit code 1\nrm: cannot remove", "is_error": True}, None),
+             ("rm -rf a3", {"content": "The user doesn't want to proceed with this tool use.", "is_error": True}, None),
+             ("rm -rf a4", {"content": "x"}, {"decision": "deny", "source": "user"}),
+             ("rm -rf a5", None, None),
+             ("rm -rf a6", {"content": [{"type": "text", "text": "Permission to use Bash has been denied."}], "is_error": True}, None)])
+check("result: completed", o["rm -rf a1"] == "completed")
+check("result: error", o["rm -rf a2"] == "error")
+check("result: rejected by the user is denied, not error", o["rm -rf a3"] == "denied")
+check("result: deny decision in the log is denied", o["rm -rf a4"] == "denied")
+check("result: a call with no result is 'no result'", o["rm -rf a5"] == "no result")
+check("result: block-list content is read too", o["rm -rf a6"] == "denied")
+_, a, f = run([B("rm -rf data")])
+check("result: summary counts outcomes of flagged calls", r.summarize({}, a, f, [])["flagged_outcomes"] == {"completed": 1})
+check("result: output text is never stored on the action", all("removed" not in repr(x) for x in a))
+s2, a2, f2 = run([B("rm -rf data")])
+check("result: the text report shows the outcome beside each flagged call",
+      "completed" in r.render_text(r.summarize(s2, a2, f2, []), f2, s2, []))
+
 print(f"{PASS} passed, {FAIL} failed")
 print("ALL PASSED" if not FAIL else "SOME FAILED")
 sys.exit(1 if FAIL else 0)
