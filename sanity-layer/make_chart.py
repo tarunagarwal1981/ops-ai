@@ -7,7 +7,7 @@ import numpy as np
 layers = ["Range checks", "+ Cross-field\ninvariants", "+ Repeat check"]
 caught_x1 = [33, 61, 78]   # catch rate, generator noise x1
 caught_x3 = [33, 78, 86]   # catch rate, generator noise x3
-false_x3 = [0.0, 47.1, 47.1]  # false alarms on clean records, noise x3
+false_x3 = [0.0, 47.1, 47.1]  # false alarms on clean records, noise x3 (941 of 1,999)
 
 x = np.arange(len(layers))
 w = 0.26

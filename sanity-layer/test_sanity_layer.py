@@ -11,8 +11,8 @@ from contextlib import redirect_stdout
 
 import sanity_layer as sl
 
-PREV = dict(hours=24.0, speed=12.0, distance=288.0, load=60.0, fuel=9.07)
-REC = dict(hours=24.0, speed=12.5, distance=300.0, load=65.0, fuel=11.53)
+PREV = dict(hours=24.0, speed=12.0, distance=288.0, load=60.0, fuel=18.0)
+REC = dict(hours=24.0, speed=12.5, distance=301.4, load=65.0, fuel=19.6)
 
 
 def flagged_by(fn, r, hist=(PREV,)):
@@ -67,8 +67,25 @@ def test_clean_run_reproduces_headline_numbers():
 
 def test_noisy_run_reproduces_false_alarm_trap():
     out = _run_output(3.0)
-    assert "layers up to L2 +cross-field: 942 (47.1%)" in out
+    assert "layers up to L2 +cross-field: 941 (47.1%)" in out
     assert "ALL 1800 injected errors                   33%     78%     86%" in out
+
+
+def test_transposition_always_changes_the_value():
+    random.seed(7)
+    for r in sl.clean_series(2000):
+        assert sl.err_transpose(r, r)["distance"] != r["distance"]
+    assert sl.err_transpose(dict(distance=287.4), None)["distance"] == 278.4
+
+
+def test_fuel_invariant_is_linear_in_load():
+    # doubling load doubles expected fuel; a record on that line passes, one 20% off fails
+    for load in (40.0, 80.0):
+        fuel = sl.FUEL_AT_FULL_LOAD * load / 100
+        ok = dict(hours=24.0, speed=12.0, distance=288.0, load=load, fuel=round(fuel, 2))
+        off = dict(ok, fuel=round(fuel * 1.2, 2))
+        assert not sl.layer2_invariants(ok, [])
+        assert sl.layer2_invariants(off, [])
 
 
 def test_generator_noise_scales():
