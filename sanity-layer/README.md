@@ -2,6 +2,8 @@
 
 **Which wrong numbers can your checks actually see?** An LLM extractor returns valid JSON. Every field is the right type and inside a sensible range. One of the numbers is wrong. This folder measures which cheap checks catch which kinds of wrong number, and what each check costs in false alarms.
 
+Write-up: [The Number Looks Right: Catching the Extraction Errors That Range Checks Miss](https://levelup.gitconnected.com/the-number-looks-right-catching-the-extraction-errors-that-range-checks-miss-60ade63edc9f) (Level Up Coding).
+
 ```bash
 cd sanity-layer
 python3 sanity_layer.py        # both runs, about a second, standard library only
