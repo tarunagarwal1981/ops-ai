@@ -1,0 +1,5 @@
+.venv/
+.env
+*.key
+reports.jsonl
+results-*.json
