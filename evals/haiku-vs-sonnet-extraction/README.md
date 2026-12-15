@@ -5,7 +5,7 @@
 On this task, **Haiku matched Sonnet at about 1/15th of the cost.** It did not beat Sonnet: the one-point gap (see results) is two reports out of 500, which is within noise.
 
 ```bash
-cd haiku-vs-sonnet-extraction
+cd evals/haiku-vs-sonnet-extraction
 pip install -r requirements.txt            # just the anthropic SDK
 export ANTHROPIC_API_KEY=...               # your own key, read from the environment
 
