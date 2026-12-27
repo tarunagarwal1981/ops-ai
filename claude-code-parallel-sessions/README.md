@@ -28,8 +28,8 @@ Then commit `.claude/` and start a new session. If you already have a
 else and leaves a backup beside it. Needs `bash`, `jq`, `git` and a remote called
 `origin`. Claude Code only runs a project's hooks once you've trusted the folder.
 
-**Only want the list?** Copy [`wip.sh`](.claude/hooks/wip.sh) and run it. It works
-without the hooks, and without Claude Code.
+**Only want the list?** Copy [`wip.sh`](.claude/hooks/wip.sh) and run `bash wip.sh` in
+your repo. It works without the hooks, and without Claude Code.
 
 ## What's inside
 
