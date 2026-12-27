@@ -5,9 +5,9 @@ set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 KIT="$HERE/.."
-H="$KIT/.claude/hooks"
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$WORK"' EXIT
+H="$WORK/hooks"; cp -r "$KIT/.claude/hooks" "$H"; chmod +x "$H"/*.sh   # as install.sh does
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 pass=0; fail=0
 ok()  { echo "  PASS  $1"; pass=$((pass+1)); }
