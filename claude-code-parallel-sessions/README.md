@@ -29,7 +29,8 @@ else and leaves a backup beside it. Needs `bash`, `jq`, `git` and a remote calle
 `origin`. Claude Code only runs a project's hooks once you've trusted the folder.
 
 **Only want the list?** Copy [`wip.sh`](.claude/hooks/wip.sh) and run `bash wip.sh` in
-your repo. It works without the hooks, and without Claude Code.
+your repo. It works without the hooks, and without Claude Code. If it complains about
+`refs/remotes/origin/HEAD`, run `git remote set-head origin --auto` once.
 
 ## What's inside
 
@@ -37,20 +38,20 @@ your repo. It works without the hooks, and without Claude Code.
 claude-code-parallel-sessions/
 ├── install.sh              adds the scripts and hooks to your repo
 ├── CLAUDE.md               three lines to paste into yours: commit to a branch, open a draft PR, never merge
-├── pm-prompt.md            a prompt for one "PM" session per project that reads the list
+├── pm-prompt.md            a prompt for one "PM" session per project (optional, needs the GitHub CLI)
 ├── .claude/
 │   ├── settings.json       the two hooks, wired up
 │   └── hooks/
 │       ├── wip.sh          the list: whole repo, or one file or folder
 │       ├── wip-start.sh    SessionStart: shows the list to a new session
 │       └── wip-guard.sh    PreToolUse on Edit and Write: asks before a clash
-└── tests/test_hooks.sh     builds a throwaway repo and runs everything (21 checks)
+└── tests/test_hooks.sh     builds a throwaway repo and runs everything (26 checks)
 ```
 
 ## Check it works
 
 ```bash
-bash tests/test_hooks.sh    # expect: 21 passed, 0 failed
+bash ops-ai/claude-code-parallel-sessions/tests/test_hooks.sh    # expect: 26 passed, 0 failed
 ```
 
 Then, in your repo:
@@ -69,7 +70,8 @@ Then, in your repo:
 - Two sessions that start in the same minute. Neither has changed a file yet.
 - The same bug fixed in different files. The scripts compare paths, not ideas.
 - Edits made through a shell command. The guard only watches the Edit and Write tools.
-- Work on another machine, until it's pushed.
+- Work on another machine. The list only sees worktrees on this one. If that work is in a
+  draft pull request, `gh pr list` shows it.
 
 The scripts read your repo and run `git fetch` when a session starts. They don't change
 your files.
