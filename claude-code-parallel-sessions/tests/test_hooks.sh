@@ -49,6 +49,10 @@ has   "one file: shows who is changing it"   "$out" "fix/cart-total"
 hasnt "one file: leaves out the rest"        "$out" "gift-cards"
 empty "a file nobody is changing: silent"    "$("$H/wip.sh" src/old.ts)"
 
+f=$(printf 'src/caf\303\251.ts')
+echo accent > "$W/add-gift-cards/$f"; git -C "$W/add-gift-cards" add -A; git -C "$W/add-gift-cards" commit -qm accent
+has   "committed file with an accent"        "$("$H/wip.sh")" "committed      $f"
+
 echo "2. wip-start.sh (SessionStart)"
 start() { jq -nc --arg c "$1" '{cwd:$c,hook_event_name:"SessionStart",source:"startup"}' | "$H/wip-start.sh"; }
 out=$(start "$PWD")
@@ -63,6 +67,11 @@ has   "asks before a clash"      "$(jq -r .hookSpecificOutput.permissionDecision
 has   "names the other worktree" "$(jq -r .hookSpecificOutput.permissionDecisionReason <<<"$out")" "fix/cart-total"
 empty "a free file: silent"                  "$(guard "$PWD/src/old.ts")"
 empty "a file outside the repo: silent"      "$(guard /etc/hosts)"
+mkdir -p "src/[id]" src/i; echo p > "src/[id]/page.ts"; echo i > src/i/page.ts; git add -A; git commit -qm pages
+mkdir -p "$W/add-gift-cards/src/[id]"; echo theirs > "$W/add-gift-cards/src/[id]/page.ts"
+git reset -q --hard HEAD~1; mkdir -p src/i; echo mine > src/i/page.ts
+has   "brackets in a path are not a pattern" "$(guard "$PWD/src/[id]/page.ts" | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+rm -r src/i
 echo mine >> src/cart.ts
 empty "after your first yes: silent"         "$(guard "$PWD/src/cart.ts")"
 git commit -qam mine
@@ -71,13 +80,17 @@ empty "after your own commit: silent"        "$(guard "$PWD/src/cart.ts")"
 echo "4. install.sh"
 git clone -q "$WORK/remote" "$WORK/fresh"; mkdir -p "$WORK/fresh/.claude"
 echo '{"permissions":{"deny":["Read(./.env)"]},"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"mine.sh"}]}]}}' > "$WORK/fresh/.claude/settings.json"
-bash "$KIT/install.sh" "$WORK/fresh" >/dev/null; S="$WORK/fresh/.claude/settings.json"
+if bash "$KIT/install.sh" "$WORK/fresh" >/dev/null; then ok "installs cleanly"; else bad "installs cleanly"; fi
+S="$WORK/fresh/.claude/settings.json"
 has   "keeps your permissions"  "$(jq -c .permissions "$S")" "Read(./.env)"
 has   "keeps your hooks"        "$(jq -r '.hooks.PreToolUse[0].hooks[0].command' "$S")" "mine.sh"
 has   "adds the guard after them" "$(jq -r '.hooks.PreToolUse[1].hooks[0].command' "$S")" "wip-guard.sh"
 has   "adds the start list"     "$(jq -r '.hooks.SessionStart[0].hooks[0].command' "$S")" "wip-start.sh"
 bash "$KIT/install.sh" "$WORK/fresh" >/dev/null
 has   "a second run adds nothing" "$(jq '.hooks.PreToolUse | length' "$S")" "2"
+git init -q "$WORK/noremote"
+if bash "$KIT/install.sh" "$WORK/noremote" >/dev/null 2>&1; then bad "no remote: stops"; else ok "no remote: stops"; fi
+empty "no remote: changes nothing" "$(ls -A "$WORK/noremote" | grep -v '^.git$')"
 
 echo
 echo "$pass passed, $fail failed"
